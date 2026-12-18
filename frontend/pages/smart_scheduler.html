@@ -816,9 +816,9 @@
     </div>
     <script>
       function getCsrfToken() {
-          return document.cookie.split('; ')
-              .find(row => row.startsWith('csrftoken='))
-              ?.split('=')[1];
+          const entry = document.cookie.split('; ')
+              .find(row => row.startsWith('csrftoken='));
+          return entry ? entry.split('=').slice(1).join('=') : '';
       }
 
       function getErrorMessage(error, response) {
@@ -962,7 +962,7 @@
 
       async function loadSubjects() {
         try {
-            const response = await fetch("/api/subjects/");
+            const response = await fetch("/api/subjects");
             if (!response.ok) {
               if (response.status === 401) {
                 window.location.href = "/";
@@ -1100,14 +1100,27 @@
       }
 
       async function deleteSubject(id) {
-        await fetch(`/api/subjects/${id}`, {
-          method: "DELETE",
-          headers: {
-            "X-CSRFToken": getCsrfToken()
+        try {
+          const res = await fetch(`/api/subjects/${id}`, {
+            method: "DELETE",
+            headers: {
+              "X-CSRFToken": getCsrfToken()
+            }
+          });
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
           }
-        });
-
-        await loadSubjects();
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            alert(getErrorMessage(err));
+            return;
+          }
+          await loadSubjects();
+          await loadMilestones();
+        } catch (error) {
+          alert(getErrorMessage(error));
+        }
       }
 
       function renderSubjects() {
@@ -1156,7 +1169,7 @@
             .join("");
 
         // Try to restore previous selection if it still exists
-        if (subjects.find((s) => s.id === currentValue)) {
+        if (subjects.find((s) => String(s.id) === String(currentValue))) {
           select.value = currentValue;
         }
       }
@@ -1183,19 +1196,37 @@
         console.log("subject found =", subject);
 
         if (editMilestoneId) {
-          // Updating existing
-          const index = milestones.findIndex((m) => m.id === editMilestoneId);
-          if (index !== -1) {
-            milestones[index] = {
-              ...milestones[index],
-              subjectId: subId,
-              subjectName: subject.name,
-              date,
-            };
+          // Updating existing milestone in database
+          try {
+            const response = await fetch(`/api/milestones/${editMilestoneId}`, {
+              method: "PUT",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRFToken": getCsrfToken()
+              },
+              body: JSON.stringify({
+                subject_id: parseInt(subject.id),
+                exam_date: date,
+              }),
+            });
+            if (response.status === 401) {
+              window.location.href = "/";
+              return;
+            }
+            if (!response.ok) {
+              const errData = await response.json().catch(() => ({}));
+              alert(getErrorMessage(errData));
+              return;
+            }
+            editMilestoneId = null;
+            document.getElementById("addMilestoneBtn").innerText =
+              "Register Milestone";
+            await loadMilestones();
+          } catch (error) {
+            console.error("Error updating milestone:", error);
+            alert(getErrorMessage(error));
+            return;
           }
-          editMilestoneId = null;
-          document.getElementById("addMilestoneBtn").innerText =
-            "Register Milestone";
         } else {
           // New milestone
           try {
@@ -1212,12 +1243,21 @@
               }),
             });
 
-            const result = await response.json();
+            if (response.status === 401) {
+              window.location.href = "/";
+              return;
+            }
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              alert(getErrorMessage(result));
+              return;
+            }
 
-            console.log(result);
             await loadMilestones();
           } catch (error) {
             console.error("Error creating milestone:", error);
+            alert(getErrorMessage(error));
+            return;
           }
         }
 
@@ -1228,7 +1268,7 @@
 
       async function loadMilestones() {
         try {
-          const response = await fetch("/api/milestones/");
+          const response = await fetch("/api/milestones");
           if (!response.ok) {
             if (response.status === 401) {
               window.location.href = "/";
@@ -1252,14 +1292,26 @@
       }
 
       async function deleteMilestone(id) {
-        await fetch(`/api/milestones/${id}`, {
-          method: "DELETE",
-          headers: {
-            "X-CSRFToken": getCsrfToken()
+        try {
+          const res = await fetch(`/api/milestones/${id}`, {
+            method: "DELETE",
+            headers: {
+              "X-CSRFToken": getCsrfToken()
+            }
+          });
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
           }
-        });
-
-        await loadMilestones();
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            alert(getErrorMessage(err));
+            return;
+          }
+          await loadMilestones();
+        } catch (error) {
+          alert(getErrorMessage(error));
+        }
       }
 
       function editMilestone(id) {
@@ -1481,6 +1533,10 @@
       async function loadSchedule() {
         try {
           const res = await fetch("/api/schedule/all");
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             const events = await res.json();
             if (events && events.length > 0) {
@@ -1812,6 +1868,10 @@
       async function loadCalibrationPreferences() {
         try {
           const res = await fetch("/api/schedule/calibration");
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             const data = await res.json();
             if (data) {

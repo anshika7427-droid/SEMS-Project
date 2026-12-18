@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, update, delete
+from sqlalchemy.exc import IntegrityError
 from datetime import date, datetime, timedelta
 from app.database import get_db
 from app.auth import get_current_user, User
@@ -70,7 +71,10 @@ async def generate_exam_notifications(user_id: int, db: AsyncSession):
         except Exception as e:
             logger.error(f"Error generating exam notification for user {user_id}: {e}")
             
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
 
 @router.post("/refresh")
 async def refresh_notifications(

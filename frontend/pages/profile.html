@@ -326,9 +326,9 @@
 
   <script>
     function getCsrfToken() {
-        return document.cookie.split('; ')
-            .find(row => row.startsWith('csrftoken='))
-            ?.split('=')[1];
+        const entry = document.cookie.split('; ')
+            .find(row => row.startsWith('csrftoken='));
+        return entry ? entry.split('=').slice(1).join('=') : '';
     }
 
     let currentUserId = null;
@@ -514,6 +514,10 @@
       
       try {
         const res = await fetch(`/api/profile/${currentUserId}`);
+        if (res.status === 401) {
+          window.location.href = "/";
+          return;
+        }
         if (res.ok) {
           const data = await res.json();
           

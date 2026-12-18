@@ -70,8 +70,8 @@ class TaskService:
                     detail="Invalid subject reference"
                 )
             task.subject_id = task_data.subject_id
-        elif hasattr(task_data, 'subject_id') and task_data.subject_id is None:
-            # If explicitly setting subject_id to None, clear it
+        elif "subject_id" in task_data.model_fields_set and task_data.subject_id is None:
+            # Only clear subject_id when explicitly passed as null
             task.subject_id = None
 
         if task_data.title is not None:

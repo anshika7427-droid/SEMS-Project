@@ -99,6 +99,24 @@ async def update_task(
             detail="Internal server error occurred while updating task"
         )
 
+@router.delete("/delete-all")
+async def delete_all_tasks(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    try:
+        deleted_count = await TaskService.delete_all_tasks(db, current_user.id)
+        logger.info(f"Deleted {deleted_count} tasks for User ID: {current_user.id}")
+        return {
+            "message": f"All {deleted_count} tasks deleted"
+        }
+    except Exception as e:
+        logger.exception(f"Unexpected error deleting all tasks: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error occurred while deleting all tasks"
+        )
+
 @router.delete("/{task_id}")
 async def delete_task(
     task_id: int,
@@ -116,24 +134,6 @@ async def delete_task(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error occurred while deleting task"
-        )
-
-@router.delete("/delete-all")
-async def delete_all_tasks(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
-    try:
-        deleted_count = await TaskService.delete_all_tasks(db, current_user.id)
-        logger.info(f"Deleted {deleted_count} tasks for User ID: {current_user.id}")
-        return {
-            "message": f"All {deleted_count} tasks deleted"
-        }
-    except Exception as e:
-        logger.exception(f"Unexpected error deleting all tasks: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error occurred while deleting all tasks"
         )
 
 @router.put("/complete/{task_id}")

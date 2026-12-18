@@ -1,11 +1,17 @@
+import os
 import pytest
 import asyncio
 from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.pool import StaticPool
+from sqlalchemy import event
+
+os.environ.setdefault("TESTING", "True")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only-32chars")
+
 from app.main import app
 from app.database import Base, get_db
-from sqlalchemy import event
+from app.services import storage_service
 
 SQLALCHEMY_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -27,6 +33,16 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_test_storage(tmp_path_factory):
+    """Ensure tests never write uploaded files into the real local storage/ directory."""
+    test_storage = tmp_path_factory.mktemp("sems_test_storage")
+    orig_root = storage_service.LOCAL_STORAGE_ROOT
+    storage_service.LOCAL_STORAGE_ROOT = test_storage
+    yield test_storage
+    storage_service.LOCAL_STORAGE_ROOT = orig_root
 
 @pytest.fixture(scope="function", autouse=True)
 async def init_db():

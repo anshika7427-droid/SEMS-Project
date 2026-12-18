@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.database import get_db
 from app.auth import get_current_user, User
@@ -35,6 +35,8 @@ async def create_study_session(
         completed_at = session.completed_at
         if completed_at is None:
             completed_at = datetime.utcnow()
+        elif completed_at.tzinfo is not None:
+            completed_at = completed_at.astimezone(timezone.utc).replace(tzinfo=None)
 
         new_session = StudySession(
             user_id=current_user.id,

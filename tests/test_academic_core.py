@@ -66,6 +66,7 @@ def test_task_validation():
         TaskUpdate(status="BANANA")
 
 def test_milestone_validation():
+    future_date = (date.today() + timedelta(days=30)).strftime("%Y-%m-%d")
     # Past target dates
     past_date = (date.today() - timedelta(days=1)).strftime("%Y-%m-%d")
     with pytest.raises(ValueError, match="Target date cannot be in the past"):
@@ -73,9 +74,9 @@ def test_milestone_validation():
     
     # Invalid completion percentages
     with pytest.raises(ValueError, match="Completion percentage must be between 0 and 100"):
-        MilestoneCreate(subject_id=1, subject_name="Maths", exam_date="2026-12-31", completion_percentage=-1)
+        MilestoneCreate(subject_id=1, subject_name="Maths", exam_date=future_date, completion_percentage=-1)
     with pytest.raises(ValueError, match="Completion percentage must be between 0 and 100"):
-        MilestoneCreate(subject_id=1, subject_name="Maths", exam_date="2026-12-31", completion_percentage=101)
+        MilestoneCreate(subject_id=1, subject_name="Maths", exam_date=future_date, completion_percentage=101)
 
 # -----------------------------------
 # SERVICE LAYER & OWNERSHIP TESTS
@@ -122,8 +123,9 @@ async def test_subject_service_operations(db):
 
 async def test_task_service_operations(db):
     user_a, user_b = await create_test_users(db)
+    future_date = (date.today() + timedelta(days=30)).strftime("%Y-%m-%d")
 
-    task_data = TaskCreate(title="Test Task", description="Testing", priority="Medium", deadline="2026-12-31")
+    task_data = TaskCreate(title="Test Task", description="Testing", priority="Medium", deadline=future_date)
     task = await TaskService.create_task(db, task_data, user_a.id)
     assert task.title == "Test Task"
     assert task.status == "Pending"
@@ -146,18 +148,18 @@ async def test_task_service_operations(db):
     sub_b = await SubjectService.create_subject(db, SubjectCreate(name="Sub B", difficulty="Easy"), user_b.id)
 
     # Valid subject reference
-    t_data_valid = TaskCreate(title="Valid Sub Ref", priority="Medium", deadline="2026-12-31", subject_id=sub_a.id)
+    t_data_valid = TaskCreate(title="Valid Sub Ref", priority="Medium", deadline=future_date, subject_id=sub_a.id)
     task_valid = await TaskService.create_task(db, t_data_valid, user_a.id)
     assert task_valid.subject_id == sub_a.id
 
     # Invalid subject reference (not existing)
-    t_data_invalid_1 = TaskCreate(title="Invalid Sub Ref", priority="Medium", deadline="2026-12-31", subject_id=9999)
+    t_data_invalid_1 = TaskCreate(title="Invalid Sub Ref", priority="Medium", deadline=future_date, subject_id=9999)
     with pytest.raises(HTTPException) as exc:
         await TaskService.create_task(db, t_data_invalid_1, user_a.id)
     assert exc.value.status_code == 400
 
     # Invalid subject reference (belongs to user B, trying to link in user A's task)
-    t_data_invalid_2 = TaskCreate(title="Cross User Sub Ref", priority="Medium", deadline="2026-12-31", subject_id=sub_b.id)
+    t_data_invalid_2 = TaskCreate(title="Cross User Sub Ref", priority="Medium", deadline=future_date, subject_id=sub_b.id)
     with pytest.raises(HTTPException) as exc:
         await TaskService.create_task(db, t_data_invalid_2, user_a.id)
     assert exc.value.status_code == 400

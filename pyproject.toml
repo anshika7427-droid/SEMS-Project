@@ -1,3 +1,27 @@
+[project]
+name = "sems"
+version = "1.0.0"
+description = "Smart Education Management System (SEMS)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.100.0",
+    "uvicorn>=0.22.0",
+    "sqlalchemy[asyncio]>=2.0.0",
+    "asyncpg>=0.29.0",
+    "psycopg2-binary>=2.9.9",
+    "aiosqlite>=0.22.1",
+    "alembic>=1.11.0",
+    "bcrypt>=4.0.0",
+    "pydantic[email]>=2.0",
+    "python-dotenv>=1.0.0",
+    "itsdangerous>=2.1.2",
+    "httpx==0.28.1",
+    "python-multipart==0.0.32",
+    "slowapi>=0.1.9",
+    "starlette-csrf>=3.0.0",
+    "greenlet>=3.0.0",
+]
+
 [tool.black]
 line-length = 120
 target-version = ['py311']
@@ -5,6 +29,8 @@ target-version = ['py311']
 [tool.ruff]
 line-length = 120
 target-version = "py311"
+
+[tool.ruff.lint]
 select = ["E", "F", "W", "C90", "I"]
 ignore = []
 

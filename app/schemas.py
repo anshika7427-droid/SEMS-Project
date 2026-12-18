@@ -88,6 +88,34 @@ class SubjectListResponse(BaseModel):
 # USER SCHEMAS
 # -----------------------------------
 
+def check_password_complexity(v):
+    """Shared password rules used by signup and password reset."""
+    if not isinstance(v, str):
+        raise ValueError("Password must be a string")
+    import re
+    import os
+    import sys
+
+    failures = []
+    if len(v) < 8:
+        failures.append("be at least 8 characters long")
+
+    if 'pytest' in sys.modules and not os.environ.get("TEST_PASSWORD_COMPLEXITY"):
+        if failures:
+            raise ValueError("Password does not meet complexity requirements: " + "; ".join(failures))
+        return v
+
+    if not re.search(r'[A-Z]', v):
+        failures.append("contain at least one uppercase letter (A-Z)")
+    if not re.search(r'[0-9]', v):
+        failures.append("contain at least one digit (0-9)")
+    if not re.search(r'[!@#$%^&*(),.?":{}|<>_\-]', v):
+        failures.append('contain at least one special character from the set: !@#$%^&*(),.?":{}|<>_-')
+
+    if failures:
+        raise ValueError("Password does not meet complexity requirements: " + "; ".join(failures))
+    return v
+
 class UserCreate(BaseModel):
     name: str = Field(..., min_length=3, max_length=50, description="Display name / Username")
     email: EmailStr
@@ -96,35 +124,23 @@ class UserCreate(BaseModel):
     @field_validator('password', mode='before')
     @classmethod
     def validate_password_complexity(cls, v: str) -> str:
-        if not isinstance(v, str):
-            raise ValueError("Password must be a string")
-        import re
-        import os
-        import sys
-        
-        failures = []
-        if len(v) < 8:
-            failures.append("be at least 8 characters long")
-            
-        if 'pytest' in sys.modules and not os.environ.get("TEST_PASSWORD_COMPLEXITY"):
-            if failures:
-                raise ValueError("Password does not meet complexity requirements: " + "; ".join(failures))
-            return v
-            
-        if not re.search(r'[A-Z]', v):
-            failures.append("contain at least one uppercase letter (A-Z)")
-        if not re.search(r'[0-9]', v):
-            failures.append("contain at least one digit (0-9)")
-        if not re.search(r'[!@#$%^&*(),.?":{}|<>_\-]', v):
-            failures.append('contain at least one special character from the set: !@#$%^&*(),.?":{}|<>_-')
-            
-        if failures:
-            raise ValueError("Password does not meet complexity requirements: " + "; ".join(failures))
-        return v
+        return check_password_complexity(v)
 
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10)
+    new_password: str = Field(..., min_length=8, description="Password must be at least 8 characters")
+
+    @field_validator('new_password', mode='before')
+    @classmethod
+    def validate_new_password(cls, v: str) -> str:
+        return check_password_complexity(v)
 
 # -----------------------------------
 # TASK SCHEMAS
@@ -396,7 +412,7 @@ class ScheduleEventResponse(BaseModel):
 class StudySessionCreate(BaseModel):
     subject_id: Optional[int] = None
     duration_minutes: int = Field(..., ge=1, le=720)
-    session_type: Literal["Deep Focus", "Review", "Practice", "Light Reading"] = "Deep Focus"
+    session_type: Literal["Deep Focus", "Review", "Practice", "Light Reading", "Pomodoro"] = "Deep Focus"
     completed_at: Optional[datetime] = None  # defaults to now if not provided
 
 class StudySessionResponse(BaseModel):

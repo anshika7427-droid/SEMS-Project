@@ -34,8 +34,9 @@ University students frequently face academic burnout due to disorganized study r
 - **Rule-Based Fallback Engine** — Algorithmic study allocation ensuring offline reliability
 
 ### Database & Storage
-- **SQLite** — Local relational database persistence
-- **Local Storage** — File storage for avatars and study resources
+- **SQLite** — Local relational database persistence (`data/database.db`)
+- **PostgreSQL (Neon / Supabase)** — Production serverless relational database via asyncpg & SQLAlchemy
+- **Supabase Storage / Local Storage** — Storage abstraction for avatars and study resources
 
 ### Frontend
 - **HTML5 & CSS3** — Semantic layout structure
@@ -105,8 +106,11 @@ python -m venv venv
 # macOS / Linux:
 source venv/bin/activate
 
-# Install dependencies
+# Install production dependencies
 pip install -r requirements.txt
+
+# Or install development + testing dependencies
+pip install -r requirements-dev.txt
 ```
 
 ### 3. Configure Environment Variables
@@ -132,7 +136,13 @@ LLM_API_URL=https://api.groq.com/openai/v1
 
 > **Note**: Never commit your real `.env` file or API keys to version control.
 
-### 4. Run the Application
+### 4. Run Database Migrations
+
+```bash
+alembic upgrade head
+```
+
+### 5. Run the Application
 
 Start the server using either method:
 
@@ -152,13 +162,17 @@ uvicorn app.main:app --reload --port 8000
 
 Visit `http://localhost:8000` to use the application, and `http://localhost:8000/docs` to inspect the Swagger API documentation.
 
-### 5. Running Tests
+### 6. Running Tests
 
 Execute the automated test suite with pytest:
 
 ```bash
 pytest
 ```
+
+### 7. Production Deployment (Vercel)
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for the complete step-by-step guide covering Vercel configuration, PostgreSQL provisioning, SQLite-to-PostgreSQL data migration (`scripts/migrate_sqlite_to_postgres.py`), Supabase Storage setup, and environment variables.
 
 ---
 
@@ -168,23 +182,29 @@ pytest
 SEMS-Project/
 ├── app/
 │   ├── routes/                # Modular API routers (auth, subject, schedule, etc.)
-│   ├── services/              # Core business services (ai, llm, schedule, task)
+│   ├── services/              # Core business services (ai, llm, auth, email, storage, etc.)
 │   ├── utils/                 # Validators, helpers, and security functions
 │   ├── ai_engine.py           # Workload analysis & prioritization logic
 │   ├── analytics.py           # Study session logs and streak tracking
 │   ├── config.py              # Environment configuration loader
-│   ├── database.py            # SQLite engine setup & connection pooling
+│   ├── database.py            # SQLite / PostgreSQL async engine & pooling
 │   ├── main.py                # FastAPI application entry & static mounts
 │   ├── models.py              # SQLAlchemy database models
 │   ├── scheduler.py           # Deterministic study scheduler fallback
 │   └── schemas.py             # Pydantic input/output schemas
+├── alembic/                   # Database schema migrations
 ├── frontend/                  # Responsive web interface
 │   ├── assets/                # Client icons, images, and styling
 │   └── pages/                 # HTML templates (dashboard, subjects, etc.)
+├── scripts/                   # Data migration utilities (SQLite -> PostgreSQL)
 ├── screenshots/               # Real project preview screenshots
 │   └── dashboard.png
 ├── tests/                     # Unit and integration test suite
-├── requirements.txt           # Python dependency requirements
+├── DEPLOYMENT.md              # Complete Vercel + PostgreSQL + Storage guide
+├── pyproject.toml             # PEP 621 project & tool configuration
+├── requirements.txt           # Production Python dependencies
+├── requirements-dev.txt       # Development & testing Python dependencies
+├── vercel.json                # Vercel Python/FastAPI deployment configuration
 ├── run.py                     # Convenience launcher script
 └── README.md
 ```

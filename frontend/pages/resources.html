@@ -189,9 +189,9 @@
 
     <script>
       function getCsrfToken() {
-          return document.cookie.split('; ')
-              .find(row => row.startsWith('csrftoken='))
-              ?.split('=')[1];
+          const entry = document.cookie.split('; ')
+              .find(row => row.startsWith('csrftoken='));
+          return entry ? entry.split('=').slice(1).join('=') : '';
       }
 
       function getErrorMessage(error, response) {
@@ -303,7 +303,11 @@
 
       async function loadSubjects() {
         try {
-          const res = await fetch("/api/subjects/");
+          const res = await fetch("/api/subjects");
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             const data = await res.json();
             subjects = data.subjects || [];
@@ -323,6 +327,10 @@
       async function loadResources() {
         try {
           const res = await fetch("/api/resources/all");
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             resources = await res.json();
             renderResources();
@@ -352,7 +360,8 @@
           let iconBg = 'bg-tertiary/10 text-tertiary';
           if (isFile) {
             iconBg = 'bg-primary/10 text-primary';
-            const ext = r.file_path.split('.').pop().split('?')[0].toLowerCase();
+            const fileNameForExt = r.file_name || r.file_path;
+            const ext = fileNameForExt.split('.').pop().split('?')[0].toLowerCase();
             if (ext === 'pdf') iconName = 'picture_as_pdf';
             else if (ext === 'docx') iconName = 'description';
             else if (ext === 'pptx') iconName = 'slideshow';
@@ -421,8 +430,14 @@
                 "X-CSRFToken": getCsrfToken()
               }
             });
+            if (res.status === 401) {
+              window.location.href = "/";
+              return;
+            }
             if (res.ok) {
               await loadResources();
+            } else {
+              alert("Failed to delete resource.");
             }
           } catch (err) {
             console.error("Failed to delete resource", err);

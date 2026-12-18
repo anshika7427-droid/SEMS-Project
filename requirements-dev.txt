@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest==9.0.3
+pytest-cov
+pytest-asyncio>=1.4.0
+ruff
+gunicorn>=21.2.0

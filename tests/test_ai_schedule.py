@@ -372,6 +372,7 @@ async def test_weekend_preservation_in_ai_schedule(mock_call):
     sat_study_sessions_no_pres = [e for e in result_no_pres["schedule"] if e["day"] == "Saturday" and e["session_type"] == "Deep Focus"]
     assert len(sat_study_sessions_no_pres) == 1
 
+@patch("app.services.llm_service.LLM_API_KEY", "mock_key")
 @patch("app.services.llm_service.call_llm_api")
 async def test_schedule_cache_cleanup(mock_call):
     from app.database import DB_DIR

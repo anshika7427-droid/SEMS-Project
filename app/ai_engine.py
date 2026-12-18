@@ -86,12 +86,16 @@ async def get_ai_recommendations(user_id: int, db: AsyncSession) -> dict:
             logger.info(f"Returning cached recommendations for user {user_id}")
             return cached_result
 
-    # Try LLM-based recommendations
+    # Try LLM-based recommendations when configured
     try:
         import sys
         import os
+        from app.config import LLM_API_KEY
         if 'pytest' in sys.modules and not os.environ.get("TEST_AI_RECOMMENDATIONS_LLM"):
             raise RuntimeError("LLM bypassed for general pytest runs")
+        if not LLM_API_KEY:
+            logger.info("LLM_API_KEY is not configured; using deterministic recommendations.")
+            raise RuntimeError("LLM_API_KEY not configured")
 
         from app.services.llm_service import call_llm_api
         

@@ -77,9 +77,9 @@ async def generate_weekly_schedule(user_id: int, db: AsyncSession):
         
     subject_priorities.sort(key=lambda x: x[1], reverse=True)
     
-    # 3. Clear existing schedule events for user
+    # 3. Clear existing schedule events for user (kept in same transaction as new inserts)
     await db.execute(delete(ScheduleEvent).where(ScheduleEvent.user_id == user_id))
-    await db.commit()
+    await db.flush()
     
     # 4. Allocate subjects to slots
     # Simple round-robin distribution based on priority

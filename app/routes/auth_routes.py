@@ -1,12 +1,17 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 import logging
 
 from app.database import get_db
 from app.models import User
-from app.schemas import UserCreate, UserLogin, MessageResponse, LoginResponse, AuthStatusResponse
+from app.schemas import (
+    UserCreate, UserLogin, MessageResponse, LoginResponse, AuthStatusResponse,
+    ForgotPasswordRequest, ResetPasswordRequest
+)
 from app.auth import get_current_user
 from app.services.auth_service import AuthService
+from app.services.email_service import send_password_reset_email
+from app.config import APP_BASE_URL
 from app.utils.limiter import limiter
 
 router = APIRouter()
@@ -35,6 +40,32 @@ async def login(request: Request, user: UserLogin, db: AsyncSession = Depends(ge
         name=db_user.name,
         email=db_user.email
     )
+
+# FORGOT PASSWORD (sends a reset link by email)
+@router.post("/forgot-password", response_model=MessageResponse)
+@limiter.limit("3/minute")
+async def forgot_password(
+    request: Request,
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db)
+):
+    result = await AuthService.request_password_reset(db, payload.email)
+    if result:
+        user, token = result
+        reset_link = f"{APP_BASE_URL}/reset-password?token={token}"
+        # Sent in the background so the response is instant and identical for known/unknown emails
+        background_tasks.add_task(send_password_reset_email, user.email, user.name, reset_link)
+    return MessageResponse(
+        message="If an account exists for that email, a password reset link has been sent."
+    )
+
+# RESET PASSWORD (uses the token from the emailed link)
+@router.post("/reset-password", response_model=MessageResponse)
+@limiter.limit("10/minute")
+async def reset_password(request: Request, payload: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
+    await AuthService.reset_password(db, payload.token, payload.new_password)
+    return MessageResponse(message="Password updated successfully. You can now log in.")
 
 # LOGOUT
 @router.post("/logout", response_model=MessageResponse)

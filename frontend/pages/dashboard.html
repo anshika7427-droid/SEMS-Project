@@ -576,9 +576,9 @@
     </nav>
     <script>
       function getCsrfToken() {
-          return document.cookie.split('; ')
-              .find(row => row.startsWith('csrftoken='))
-              ?.split('=')[1];
+          const entry = document.cookie.split('; ')
+              .find(row => row.startsWith('csrftoken='));
+          return entry ? entry.split('=').slice(1).join('=') : '';
       }
 
       // Authentication check and logout logic
@@ -706,7 +706,7 @@
 
       async function loadTasks() {
         try {
-          const response = await fetch("/api/tasks/");
+          const response = await fetch("/api/tasks");
           if (!response.ok) {
             if (response.status === 401) {
               window.location.href = "/";
@@ -750,20 +750,43 @@
         span.textContent = text;
 
         checkbox.addEventListener("change", async function () {
+          const prevChecked = !this.checked;
           updateTaskStyles(this, span);
-          await fetch(`/api/tasks/complete/${taskId}`, {
-            method: "PUT",
-            headers: {
-              "X-CSRFToken": getCsrfToken()
+          try {
+            const res = await fetch(`/api/tasks/complete/${taskId}`, {
+              method: "PUT",
+              headers: {
+                "X-CSRFToken": getCsrfToken()
+              }
+            });
+            if (res.status === 401) {
+              window.location.href = "/";
+              return;
             }
-          });
-          // Update analytics when tasks status toggles
-          await loadDashboardStats();
+            if (!res.ok) {
+              this.checked = prevChecked;
+              updateTaskStyles(this, span);
+              return;
+            }
+            // Update analytics when tasks status toggles
+            await loadDashboardStats();
+          } catch (err) {
+            this.checked = prevChecked;
+            updateTaskStyles(this, span);
+          }
         });
 
         label.appendChild(checkbox);
         label.appendChild(span);
         return label;
+      }
+
+      function getLocalDateYYYYMMDD() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, "0");
+        const day = String(now.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
       }
 
       async function addTask() {
@@ -779,11 +802,19 @@
               title: text,
               description: text,
               priority: "Medium",
-              deadline: new Date().toISOString().substring(0, 10),
+              deadline: getLocalDateYYYYMMDD(),
             }),
           });
 
+          if (response.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           const data = await response.json();
+          if (!response.ok) {
+            alert(data.detail || "Failed to add task.");
+            return;
+          }
           const newItem = createTodoItem(text, data.task_id);
           todoListContainer.insertBefore(newItem, todoListContainer.firstChild);
           todoInput.value = "";
@@ -810,14 +841,20 @@
         clearAllBtn.addEventListener("click", async () => {
           if (todoListContainer.children.length > 0) {
             if (confirm("Are you sure you want to clear all tasks?")) {
-              await fetch("/api/tasks/delete-all", {
+              const res = await fetch("/api/tasks/delete-all", {
                 method: "DELETE",
                 headers: {
                   "X-CSRFToken": getCsrfToken()
                 }
               });
-              todoListContainer.innerHTML = "";
-              await loadDashboardStats();
+              if (res.status === 401) {
+                window.location.href = "/";
+                return;
+              }
+              if (res.ok) {
+                todoListContainer.innerHTML = "";
+                await loadDashboardStats();
+              }
             }
           }
         });
@@ -839,6 +876,10 @@
       async function loadDashboardStats() {
         try {
           const res = await fetch("/api/analytics/summary");
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             const data = await res.json();
             
@@ -989,6 +1030,10 @@
           const res = await fetch("/api/schedule/all?t=" + new Date().getTime(), {
             cache: "no-store"
           });
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             const events = await res.json();
             const container = document.getElementById("todayScheduleContainer");
@@ -1104,6 +1149,10 @@
           const res = await fetch("/api/schedule/all?t=" + new Date().getTime(), {
             cache: "no-store"
           });
+          if (res.status === 401) {
+            window.location.href = "/";
+            return;
+          }
           if (res.ok) {
             const events = await res.json();
             const grid = document.getElementById("modalWeeklyGrid");

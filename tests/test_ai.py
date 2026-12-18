@@ -149,6 +149,7 @@ async def test_grade_predictor_past_performance(db):
     assert pred_sub2["has_data"] is True
 
 from unittest.mock import patch
+@patch("app.config.LLM_API_KEY", "mock_key")
 @patch("app.services.llm_service.call_llm_api")
 async def test_get_ai_recommendations_llm(mock_call, db):
     import os

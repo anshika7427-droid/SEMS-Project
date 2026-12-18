@@ -11,7 +11,7 @@ from sqlalchemy import pool
 
 from alembic import context
 from app.models import Base
-from app.database import DATABASE_URL
+from app.database import get_sync_database_url
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -42,7 +42,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = DATABASE_URL.replace("sqlite+aiosqlite", "sqlite")
+    url = get_sync_database_url()
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -62,7 +62,7 @@ def run_migrations_online() -> None:
 
     """
     from sqlalchemy import create_engine
-    sync_url = DATABASE_URL.replace("sqlite+aiosqlite", "sqlite")
+    sync_url = get_sync_database_url()
     connectable = create_engine(
         sync_url,
         poolclass=pool.NullPool,

@@ -2,8 +2,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 from typing import List
-from app.models import Subject
+from app.models import Resource, Subject
 from app.schemas import SubjectCreate, SubjectUpdate
+from app.services.storage_service import StorageService
 
 class SubjectService:
     @staticmethod
@@ -100,6 +101,17 @@ class SubjectService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Unauthorized access to this subject"
             )
+        res_rows = await db.execute(
+            select(Resource).where(
+                Resource.subject_id == subject_id,
+                Resource.user_id == user_id,
+                Resource.file_path.isnot(None),
+            )
+        )
+        for resource in res_rows.scalars().all():
+            if resource.file_path:
+                await StorageService.delete_file("resources", resource.file_path)
+
         await db.delete(subject)
         await db.commit()
 
