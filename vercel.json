@@ -9,6 +9,7 @@
   "functions": {
     "app/main.py": {
       "maxDuration": 60,
+      "includeFiles": "frontend/**",
       "excludeFiles": "{tests/**,data/**,storage/**,screenshots/**,venv/**,node_modules/**}"
     }
   }
